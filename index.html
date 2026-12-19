@@ -75,6 +75,8 @@ body.admin .add{display:inline-flex!important}
 body.admin .ed{display:flex}
 .sm{background:var(--k);color:var(--w);border:0;min-height:40px;padding:0 14px;cursor:pointer;font:600 15px/1 var(--cn);text-transform:uppercase;letter-spacing:.06em;transition:background .25s}
 .sm:hover{background:var(--g)}.sm.r:hover{background:#c62828}
+.lnk{display:block;background:none;border:0;color:var(--mu);font-size:13px;padding:8px 0 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-align:left}.lnk:hover{color:var(--g)}
+.cp{margin-top:18px}
 .empty{grid-column:1/-1;padding:32px 0;color:var(--mu)}
 
 .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:clamp(16px,3vw,32px)}
@@ -228,6 +230,14 @@ const norm=d=>{const o=clone(DEFAULT);for(const k in o)if(Array.isArray(d[k]))o[
 const ph=(t,u,a)=>`<div class="ph">${esc(t)}</div>`+(safe(u)?`<img src="${esc(safe(u))}" alt="${esc(a||t)}" loading="lazy" onerror="this.remove()">`:'');
 const ctrl=(t,id)=>`<div class="ed"><button class="sm" data-act="edit" data-t="${t}" data-id="${id}">Изменить</button><button class="sm r" data-act="del" data-t="${t}" data-id="${id}">Удалить</button></div>`;
 const byNew=(a,b)=>(b.date||'').localeCompare(a.date||'');
+const TR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+const RESERVED=['top','comics','chars','team','social','admin'];
+function slugs(){const m={},used=new Set(RESERVED);for(const c of db.comics){let b=(c.title+' '+c.issue).toLowerCase().replace(/[а-яё]/g,x=>TR[x]).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||c.id,n=b,i=2;while(used.has(n))n=b+'-'+i++;used.add(n);m[c.id]=n}return m}
+const linkOf=sl=>location.href.split('#')[0].replace(/index\.html$/,'')+'#'+sl;
+function copyLink(sl){const u=linkOf(sl),ok=()=>toast('Ссылка скопирована');
+ const fb=()=>{const t=document.createElement('textarea');t.value=u;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');ok()}catch(e){prompt('Скопируйте ссылку:',u)}t.remove()};
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(u).then(ok,fb);else fb()}
+const clearHash=()=>{if(location.hash&&!RESERVED.includes(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search)};
 
 /* ---------- Отрисовка ---------- */
 function renderHero(){
@@ -242,9 +252,9 @@ function renderGrid(){
  const nc=(a,b)=>a.issue.localeCompare(b.issue,'ru',{numeric:true});
  const l=db.comics.filter(c=>(c.title+' '+c.issue+' '+c.desc).toLowerCase().includes(q));
  l.sort({nd:byNew,od:(a,b)=>byNew(b,a),az:(a,b)=>a.title.localeCompare(b.title,'ru')||nc(a,b),za:(a,b)=>b.title.localeCompare(a.title,'ru')||nc(b,a)}[s]);
- const n=l.length,m=n%10,h=n%100;
+ const n=l.length,m=n%10,h=n%100,sl=slugs();
  $('#cnt').textContent=n+' '+(m==1&&h!=11?'выпуск':[2,3,4].includes(m)&&![12,13,14].includes(h)?'выпуска':'выпусков');
- $('#grid').innerHTML=n?l.map(c=>`<article class="card" data-act="open" data-id="${c.id}"><div class="cv">${ph(c.title+' '+c.issue,c.cover)}</div><h3>${esc(c.title)} ${esc(c.issue)}</h3><div class="meta">${fmt(c.date)}${c.pages.length?' · '+(c.pages.length+1)+' стр.':''}</div>${ctrl('comics',c.id)}</article>`).join(''):`<p class="empty">${db.comics.length?'Ничего не найдено. Измените запрос.':'Выпусков пока нет.'}</p>`;
+ $('#grid').innerHTML=n?l.map(c=>`<article class="card" data-act="open" data-id="${c.id}"><div class="cv">${ph(c.title+' '+c.issue,c.cover)}</div><h3>${esc(c.title)} ${esc(c.issue)}</h3><div class="meta">${fmt(c.date)}${c.pages.length?' · '+(c.pages.length+1)+' стр.':''}</div><button class="lnk" data-copy="${sl[c.id]}">Копировать ссылку</button>${ctrl('comics',c.id)}</article>`).join(''):`<p class="empty">${db.comics.length?'Ничего не найдено. Измените запрос.':'Выпусков пока нет.'}</p>`;
 }
 const renderChars=()=>$('#ch').innerHTML=db.chars.map(c=>`<article class="card" data-act="char" data-id="${c.id}"><div class="cv c">${ph(c.name,c.img)}</div><h3>${esc(c.name)}</h3><div class="meta">${esc(c.role)}</div>${ctrl('chars',c.id)}</article>`).join('')||'<p class="empty">Персонажей пока нет.</p>';
 const renderTeam=()=>$('#tm').innerHTML=db.team.map(m=>`<div class="pm"><div class="ph2">${safe(m.photo)?`<img src="${esc(safe(m.photo))}" alt="${esc(m.name)}" onerror="this.remove()">`:''}${esc((m.name||'?')[0])}</div><h3>${esc(m.name)}</h3><p>${esc(m.role)}</p>${ctrl('team',m.id)}</div>`).join('')||'<p class="empty">Пока никого нет.</p>';
@@ -255,7 +265,7 @@ const all=()=>{renderHero();renderGrid();renderChars();renderTeam();renderSoc();
 /* ---------- Окна ---------- */
 const root=document.documentElement;
 function show(el){root.classList.add('lock');el.scrollTop=0;el.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('vis')))}
-function hide(el){el.classList.remove('vis');setTimeout(()=>{el.classList.remove('on');if(!document.querySelector('.ov.on'))root.classList.remove('lock')},300)}
+function hide(el){if(el.id==='lb')clearHash();el.classList.remove('vis');setTimeout(()=>{el.classList.remove('on');if(!document.querySelector('.ov.on'))root.classList.remove('lock')},300)}
 let V={imgs:[],i:0};
 function view(t,sub,desc,imgs){
  V={imgs:imgs.map(safe).filter(Boolean),i:0};
@@ -269,7 +279,11 @@ function paint(){
  if(n>1)new Image().src=V.imgs[(V.i+1)%n];
 }
 const step=d=>{const n=V.imgs.length;if(n>1){V.i=(V.i+d+n)%n;paint()}};
-const openComic=id=>{const c=db.comics.find(x=>x.id===id);if(c)view(c.title+' '+c.issue,fmt(c.date),c.desc,[c.cover,...c.pages])};
+const openComic=id=>{const c=db.comics.find(x=>x.id===id);if(!c)return;const sl=slugs()[id];
+ view(c.title+' '+c.issue,fmt(c.date),c.desc,[c.cover,...c.pages]);
+ $('#lbt').insertAdjacentHTML('beforeend',`<button class="sm cp" data-copy="${sl}">Копировать ссылку на выпуск</button>`);
+ history.replaceState(null,'','#'+sl)};
+function fromHash(){const h=decodeURIComponent(location.hash.slice(1));if(!h||RESERVED.includes(h))return;const m=slugs(),id=Object.keys(m).find(k=>m[k]===h);if(id&&!$('#lb').classList.contains('on'))openComic(id)}
 const openChar=id=>{const c=db.chars.find(x=>x.id===id);if(c)view(c.name,c.role,c.desc,[c.img])};
 
 const FIELDS={
@@ -339,6 +353,7 @@ async function publish(){
 
 /* ---------- События ---------- */
 document.addEventListener('click',e=>{
+ const cp=e.target.closest('[data-copy]');if(cp){e.stopPropagation();copyLink(cp.dataset.copy);return}
  const c=e.target.closest('[data-close]');
  if(c||e.target.classList.contains('ov')||e.target.classList.contains('lbw')||e.target.classList.contains('mdw')){const o=e.target.closest('.ov')||document.querySelector('.ov.on');if(o)hide(o);return}
  const n=e.target.closest('[data-nv]');if(n){step(+n.dataset.nv);return}
@@ -372,8 +387,9 @@ addEventListener('scroll',()=>$('#hd').classList.toggle('sc',scrollY>10),{passiv
 /* Загрузка опубликованных данных */
 (async()=>{
  try{const r=await fetch('data.json?'+Date.now());if(r.ok)db=norm(await r.json())}catch(e){}
- all();
+ all();fromHash();
 })();
+addEventListener('hashchange',fromHash);
 </script>
 </body>
 </html>
