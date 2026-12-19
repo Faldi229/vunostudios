@@ -41,6 +41,7 @@ nav a:hover::after,.lk:hover::after{transform:scaleX(1)}
 .hero .ln{display:block;overflow:hidden;padding-bottom:.1em}
 .hero .ln>span{display:block;transform:translateY(110%);animation:up .9s var(--ease) forwards}
 .hero .ln:nth-child(2)>span{animation-delay:.12s;color:var(--g)}
+.hero.still .ln>span{animation:none;transform:none}.hero.still p,.hero.still .btn{animation:none;opacity:1}
 .hero p{max-width:34em;margin:18px 0 24px;color:#d0d0cb;font-size:clamp(16px,1.2vw + 10px,19px);opacity:0;animation:fade .8s .5s forwards}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;background:var(--g);color:var(--w);border:0;padding:0 28px;font:600 17px/1 var(--cn);text-transform:uppercase;letter-spacing:.08em;cursor:pointer;position:relative;overflow:hidden;z-index:0;opacity:0;animation:fade .8s .65s forwards}
 .btn.n{opacity:1;animation:none}
@@ -178,7 +179,7 @@ footer{margin-top:clamp(48px,8vw,96px);background:var(--k);color:#a5a5a0;padding
 <section class="s" id="admin" hidden><div class="box2">
 <h2>Админка</h2><p>Изменения сначала сохраняются как черновик в этом браузере. Чтобы их увидели все, нажмите «Опубликовать на GitHub».</p>
 <div id="st"></div>
-<div class="bt"><button class="btn n" id="pub">Опубликовать на GitHub</button><button class="sm" id="cfg">Настройки GitHub</button><button class="sm" id="exp">Скачать data.json</button><button class="sm" id="imp">Загрузить data.json</button><button class="sm r" id="rst">Сбросить к начальным</button><button class="sm" id="out">Выйти</button></div>
+<div class="bt"><button class="btn n" id="pub">Опубликовать на GitHub</button><button class="sm" id="cfg">Настройки GitHub</button><button class="sm" id="exp">Скачать data.json</button><button class="sm" id="imp">Загрузить data.json</button><button class="sm r" id="rst">Вернуть опубликованную версию</button><button class="sm" id="out">Выйти</button></div>
 <input type="file" id="fi" accept="application/json" hidden>
 </div></section>
 
@@ -222,7 +223,7 @@ const ckey=async(p,salt)=>crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations
 const enc=async(t,p)=>{const s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},await ckey(p,s),te.encode(t));return JSON.stringify({s:toB64(s),i:toB64(iv),c:toB64(new Uint8Array(c))})};
 const dec=async(j,p)=>{const o=JSON.parse(j);return td.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:fromB64(o.i)},await ckey(p,fromB64(o.s)),fromB64(o.c)))};
 
-let db=clone(DEFAULT),admin=false,pw='',tok='',dirty=false,cfg={};
+let db=clone(DEFAULT),pubDb=clone(DEFAULT),admin=false,pw='',tok='',dirty=false,cfg={};
 try{cfg=JSON.parse(ls.get(GK)||'{}')}catch(e){}
 const toast=m=>{const t=$('#tt');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),3200)};
 const fmt=d=>d?new Date(d+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'';
@@ -261,12 +262,17 @@ const renderChars=()=>$('#ch').innerHTML=db.chars.map(c=>`<article class="card" 
 const renderTeam=()=>$('#tm').innerHTML=db.team.map(m=>`<div class="pm"><div class="ph2">${safe(m.photo)?`<img src="${esc(safe(m.photo))}" alt="${esc(m.name)}" onerror="this.remove()">`:''}${esc((m.name||'?')[0])}</div><h3>${esc(m.name)}</h3><p>${esc(m.role)}</p>${ctrl('team',m.id)}</div>`).join('')||'<p class="empty">Пока никого нет.</p>';
 const renderSoc=()=>$('#sc').innerHTML=db.socials.map(s=>`<div class="row"><a class="l" href="${esc(/^https?:|^#/.test(s.url)?s.url:'#')}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>${ctrl('socials',s.id)}</div>`).join('')||'<p class="empty">Ссылок пока нет.</p>';
 const status=()=>{$('#st').textContent=dirty?'Есть неопубликованные изменения.':'Все изменения опубликованы.'};
-const all=()=>{renderHero();renderGrid();renderChars();renderTeam();renderSoc();status()};
+let first=true;
+const all=()=>{const lk=root.classList.contains('lock'),y=lk?ly:scrollY;
+ if(!first)$('.hero').classList.add('still');first=false;
+ renderHero();renderGrid();renderChars();renderTeam();renderSoc();status();
+ if(!lk)jump(y)};
 
 /* ---------- Окна ---------- */
-const root=document.documentElement;
-function show(el){root.classList.add('lock');el.scrollTop=0;el.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('vis')))}
-function hide(el){if(el.id==='lb')clearHash();el.classList.remove('vis');setTimeout(()=>{el.classList.remove('on');if(!document.querySelector('.ov.on'))root.classList.remove('lock')},300)}
+const root=document.documentElement;let ly=0;
+const jump=y=>{root.style.scrollBehavior='auto';scrollTo(0,y);root.style.scrollBehavior=''};
+function show(el){if(!root.classList.contains('lock'))ly=scrollY;root.classList.add('lock');el.scrollTop=0;el.classList.add('on');requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('vis')))}
+function hide(el){if(el.id==='lb')clearHash();el.classList.remove('vis');setTimeout(()=>{el.classList.remove('on');if(!document.querySelector('.ov.on')){root.classList.remove('lock');jump(ly)}},300)}
 let V={imgs:[],i:0};
 function view(t,sub,desc,imgs){
  V={imgs:imgs.map(safe).filter(Boolean),i:0};
@@ -347,7 +353,7 @@ async function publish(){
   if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw new Error(g.status===401?'токен не подходит':'ошибка '+g.status);
   const r=await fetch(api,{method:'PUT',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({message:'Обновление данных сайта',content:toB64(te.encode(JSON.stringify(db,null,2))),branch:cfg.b,sha})});
   if(!r.ok)throw new Error(r.status===403||r.status===404?'нет доступа к репозиторию, проверьте токен и название':'ошибка '+r.status);
-  ls.del(DK);dirty=false;status();toast('Опубликовано. Сайт обновится через 1–2 минуты.');
+  pubDb=clone(db);ls.del(DK);dirty=false;status();toast('Опубликовано. Сайт обновится через 1–2 минуты.');
  }catch(e){toast('Не удалось опубликовать: '+e.message)}
  b.disabled=false;
 }
@@ -384,12 +390,14 @@ $('#pub').onclick=publish;$('#cfg').onclick=cfgForm;
 $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db,null,2)],{type:'application/json'}));a.download='data.json';a.click()};
 $('#imp').onclick=()=>$('#fi').click();
 $('#fi').onchange=e=>{const r=new FileReader();r.onload=()=>{try{db=norm(JSON.parse(r.result));commit();toast('Данные загружены в черновик')}catch(x){toast('Файл не подходит')}};r.readAsText(e.target.files[0]);e.target.value=''};
-$('#rst').onclick=()=>{if(confirm('Вернуть начальные данные? Черновик будет заменён.')){db=clone(DEFAULT);commit()}};
+$('#rst').onclick=async()=>{if(!confirm('Отменить все неопубликованные изменения и вернуть ту версию сайта, которая сейчас опубликована?'))return;
+ try{const r=await fetch('data.json?'+Date.now());if(r.ok)pubDb=norm(await r.json())}catch(e){}
+ db=clone(pubDb);ls.del(DK);dirty=false;all();toast('Возвращена опубликованная версия')};
 addEventListener('scroll',()=>$('#hd').classList.toggle('sc',scrollY>10),{passive:true});
 
 /* Загрузка опубликованных данных */
 (async()=>{
- try{const r=await fetch('data.json?'+Date.now());if(r.ok)db=norm(await r.json())}catch(e){}
+ try{const r=await fetch('data.json?'+Date.now());if(r.ok){db=norm(await r.json());pubDb=clone(db)}}catch(e){}
  all();fromHash();
 })();
 addEventListener('hashchange',fromHash);
