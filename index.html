@@ -33,8 +33,9 @@ nav a:hover::after,.lk:hover::after{transform:scaleX(1)}
 
 .hero{background:var(--k);color:var(--w);overflow:hidden}
 .hi{max-width:1320px;margin:0 auto;padding:clamp(28px,6vw,64px) var(--pad);display:grid;grid-template-columns:minmax(220px,360px) 1fr;gap:clamp(24px,5vw,72px);align-items:center}
-.hcov{position:relative;aspect-ratio:2/3;background:#1d1d1d;cursor:pointer;overflow:hidden}
+.hcov{position:relative;aspect-ratio:3/4;background:#1d1d1d;cursor:pointer;overflow:hidden}
 .hcov img,.cv img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s var(--ease)}
+.hcov img,.cv:not(.c) img{object-fit:contain}
 .hcov:hover img{transform:scale(1.04)}
 .hero h1{font-size:clamp(30px,6.5vw,88px);line-height:1}
 .hero .ln{display:block;overflow:hidden;padding-bottom:.1em}
@@ -64,7 +65,7 @@ body.admin .add{display:inline-flex!important}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:clamp(24px,4vw,44px) clamp(12px,2vw,24px)}
 .card{position:relative;cursor:pointer;min-width:0}
-.cv{position:relative;aspect-ratio:2/3;background:var(--k);overflow:hidden}
+.cv{position:relative;aspect-ratio:3/4;background:var(--k);overflow:hidden}
 .cv.c{aspect-ratio:3/4}
 .card:hover .cv img{transform:scale(1.05)}
 .ph{position:absolute;inset:0;display:flex;align-items:flex-end;padding:clamp(10px,2vw,18px);color:var(--w);font:700 clamp(18px,2.6vw,28px)/1.05 var(--cn);text-transform:uppercase;background:linear-gradient(160deg,#1f1f1f,#050505);overflow-wrap:anywhere}
@@ -227,7 +228,7 @@ const toast=m=>{const t=$('#tt');t.textContent=m;t.classList.add('on');clearTime
 const fmt=d=>d?new Date(d+'T00:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'';
 const uid=()=>'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const norm=d=>{const o=clone(DEFAULT);for(const k in o)if(Array.isArray(d[k]))o[k]=d[k];o.comics.forEach(c=>c.pages=c.pages||[]);return o};
-const ph=(t,u,a)=>`<div class="ph">${esc(t)}</div>`+(safe(u)?`<img src="${esc(safe(u))}" alt="${esc(a||t)}" loading="lazy" onerror="this.remove()">`:'');
+const ph=(t,u,a)=>`<div class="ph">${esc(t)}</div>`+(safe(u)?`<img src="${esc(safe(u))}" alt="${esc(a||t)}" loading="lazy" decoding="async" onerror="this.remove()">`:'');
 const ctrl=(t,id)=>`<div class="ed"><button class="sm" data-act="edit" data-t="${t}" data-id="${id}">Изменить</button><button class="sm r" data-act="del" data-t="${t}" data-id="${id}">Удалить</button></div>`;
 const byNew=(a,b)=>(b.date||'').localeCompare(a.date||'');
 const TR={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'e',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
@@ -352,10 +353,12 @@ async function publish(){
 }
 
 /* ---------- События ---------- */
+let dn=null;document.addEventListener('pointerdown',e=>{dn=e.target},true);
 document.addEventListener('click',e=>{
  const cp=e.target.closest('[data-copy]');if(cp){e.stopPropagation();copyLink(cp.dataset.copy);return}
  const c=e.target.closest('[data-close]');
- if(c||e.target.classList.contains('ov')||e.target.classList.contains('lbw')||e.target.classList.contains('mdw')){const o=e.target.closest('.ov')||document.querySelector('.ov.on');if(o)hide(o);return}
+ const bd=dn===e.target&&(e.target.classList.contains('ov')||e.target.classList.contains('lbw')||e.target.classList.contains('mdw'));
+ if(c||bd){const o=e.target.closest('.ov')||document.querySelector('.ov.on');if(o)hide(o);return}
  const n=e.target.closest('[data-nv]');if(n){step(+n.dataset.nv);return}
  if(e.target.id==='lbi'){step(1);return}
  const b=e.target.closest('[data-act]');if(!b)return;
