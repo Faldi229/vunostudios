@@ -216,6 +216,7 @@ const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safe=u=>{u=String(u||'').trim();return /^(javascript|vbscript|data):/i.test(u)?'':u};
 const clone=o=>JSON.parse(JSON.stringify(o));
+const hsh=o=>{const t=JSON.stringify(o);let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h+':'+t.length};
 const toB64=b=>{let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s)};
 const fromB64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
 const sha=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',te.encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('');
@@ -300,7 +301,7 @@ const FIELDS={
  socials:[['name','Название'],['url','Ссылка']]
 };
 const TITLES={comics:'выпуск',chars:'персонажа',team:'участника',socials:'ссылку'};
-const commit=()=>{ls.set(DK,JSON.stringify(db));dirty=true;all()};
+const commit=()=>{ls.set(DK,JSON.stringify({b:hsh(pubDb),d:db}));dirty=true;all()};
 function form(t,id){
  const it=id?db[t].find(x=>x.id===id):{};let pg=[...(it.pages||[])];
  $('#box').innerHTML=`<h3>${id?'Изменить':'Добавить'} ${TITLES[t]}</h3><form class="fm" id="f">`+FIELDS[t].map(([k,l,ty])=>ty==='pages'?
@@ -329,7 +330,8 @@ function loginForm(){
   if(await sha(SALT+v)!==PH){$('#er').textContent='Неверный пароль.';$('#f').animate([{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'none'}],{duration:260});return}
   admin=true;pw=v;
   const t=ls.get(TK);if(t){try{tok=await dec(t,pw)}catch(x){}}
-  const d=ls.get(DK);if(d){try{db=norm(JSON.parse(d));dirty=true}catch(x){}}
+  const fr=await fetchPub();if(fr)pubDb=fr;db=clone(pubDb);
+  const d=ls.get(DK);if(d){try{const o=JSON.parse(d);if(o&&o.b===hsh(pubDb)&&o.d){db=norm(o.d);dirty=true}else ls.del(DK)}catch(x){ls.del(DK)}}
   document.body.classList.add('admin');$('#admin').hidden=false;$('#login').textContent='Редактор';
   all();hide($('#md'));toast('Режим редактирования включён. Админка внизу страницы.');
  };
@@ -343,6 +345,10 @@ function cfgForm(){
   hide($('#md'));toast('Настройки сохранены')};
  show($('#md'));
 }
+async function fetchPub(){
+ if(tok&&cfg.o&&cfg.r){try{const r=await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.o)}/${encodeURIComponent(cfg.r)}/contents/${(cfg.p||'data.json').split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(cfg.b||'main')}`,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(r.ok)return norm(JSON.parse(await r.text()))}catch(e){}}
+ try{const r=await fetch('data.json?'+Date.now(),{cache:'no-store'});if(r.ok)return norm(await r.json())}catch(e){}
+ return null}
 async function publish(){
  if(!cfg.o||!cfg.r||!tok){toast('Сначала заполните настройки GitHub');cfgForm();return}
  const b=$('#pub');b.disabled=true;toast('Публикую...');
@@ -391,8 +397,8 @@ $('#exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObje
 $('#imp').onclick=()=>$('#fi').click();
 $('#fi').onchange=e=>{const r=new FileReader();r.onload=()=>{try{db=norm(JSON.parse(r.result));commit();toast('Данные загружены в черновик')}catch(x){toast('Файл не подходит')}};r.readAsText(e.target.files[0]);e.target.value=''};
 $('#rst').onclick=async()=>{if(!confirm('Отменить все неопубликованные изменения и вернуть ту версию сайта, которая сейчас опубликована?'))return;
- try{const r=await fetch('data.json?'+Date.now());if(r.ok)pubDb=norm(await r.json())}catch(e){}
- db=clone(pubDb);ls.del(DK);dirty=false;all();toast('Возвращена опубликованная версия')};
+ const fr=await fetchPub();if(!fr){toast('Не удалось загрузить опубликованную версию');return}
+ pubDb=fr;db=clone(pubDb);ls.del(DK);dirty=false;all();toast('Возвращена опубликованная версия')};
 addEventListener('scroll',()=>$('#hd').classList.toggle('sc',scrollY>10),{passive:true});
 
 /* Загрузка опубликованных данных */
